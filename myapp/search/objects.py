@@ -80,6 +80,36 @@ class Document(BaseModel):
         return self.model_dump_json(indent=2)
 
 
+class SearchResult:
+    """One row of the results page (wraps a Document + ranking metadata)."""
+
+    def __init__(self, doc: Document, score: float, rank: int, search_id: str):
+        self.pid = doc.pid
+        self.title = doc.title
+        self.description = doc.description
+        self.brand = doc.brand
+        self.category = doc.category
+        self.sub_category = doc.sub_category
+        self.seller = doc.seller
+        self.out_of_stock = doc.out_of_stock
+        self.selling_price = doc.selling_price
+        self.actual_price = doc.actual_price
+        self.discount = doc.discount
+        self.average_rating = doc.average_rating
+        self.url = doc.url # original website url
+        self.ranking = score
+        self.rank = rank
+        self.search_id = search_id
+        # internal link used by the results template
+        self.detail_url = (f"/doc_details?pid={doc.pid}&search_id={search_id}&rank={rank}")
+
+        def to_json(self) -> Dict[str, Any]:
+            return {k: v for k, v in self.__dict__.items()}
+
+        def __repr__(self) -> str:
+            return f"SearchResult(pid={self.pid}, rank={self.rank}, score={self.ranking:.4f})"
+
+
 class StatsDocument(BaseModel):
     """
     Original corpus data as an object
@@ -109,3 +139,11 @@ class ResultItem(BaseModel):
     
     def to_json(self):
         return self.model_dump_json()
+
+
+class SearchResultList(list):
+    def __init__(self, *args, terms=None, total_matches=0, query=None, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.terms = terms or []
+        self.query = query
+        self.total_matches = total_matches

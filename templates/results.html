@@ -6,22 +6,46 @@
     {% if rag_response %}
         <div class="mb-4 p-3" style="border: 1px solid #ccc; border-radius: 5px; background-color: #f9f9f9;">
             <h5>AI-Generated Summary:</h5>
-            <p>{{ rag_response }}</p>
+            <p style="white-space: pre-wrap;">{{ rag_response }}</p>
         </div>
+        <hr>
     {% endif %}
-    <hr>
     {% for item in results_list %}
         <div class="pb-3">
+            {# (i) TITLE — links to the document details page, not the store #}
             <div class="doc-title">
-                <a href="{{ item.url }}">{{ item.title }}...
-                </a>
-            </div>
-            <div class="doc-desc">
-                {{ item.doc_date }} — {{ item.description }}
+                <a href="{{ item.detail_url }}"><strong>{{ item.rank }}. {{ item.title }}</strong></a>
             </div>
 
+            {# other relevant fields: brand, rating, price, discount, stock #}
+            <div class="doc-meta" style="color:#666; font-size:0.9em;">
+                {% if item.brand %}{{ item.brand }} · {% endif %}
+                {% if item.category %}{{ item.category }} · {% endif %}
+                {% if item.average_rating is not none %}★ {{ item.average_rating }} · {% endif %}
+                {% if item.selling_price is not none %}₹{{ "%.0f"|format(item.selling_price) }}{% endif %}
+                {% if item.discount %}(-{{ "%.0f"|format(item.discount) }}%){% endif %}
+                {% if item.out_of_stock %}
+                    · <span style="color:#b00; font-weight:bold;">Out of stock</span>
+                {% endif %}
+            </div>
+
+            {# (ii) DESCRIPTION #}
+            <div class="doc-desc" style="margin-top:4px;
+                 display:-webkit-box;
+                 -webkit-line-clamp:2;
+                 -webkit-box-orient:vertical;
+                 overflow:hidden;">
+                {{ item.description }}
+            </div>
+
+            {# links: details page + original store URL (kept separate and explicit) #}
+            <div style="margin-top:4px; font-size:0.9em;">
+                <a href="{{ item.detail_url }}">View details</a>
+                {% if item.url %}
+                    · <a href="{{ item.url }}" target="_blank" rel="noopener">View on store ↗</a>
+                {% endif %}
+            </div>
         </div>
-
+        <hr>
     {% endfor %}
 {% endblock %}
-

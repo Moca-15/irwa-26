@@ -1,18 +1,76 @@
-<!DOCTYPE html>
-<html lang="en">
-<head>
-    <meta charset="UTF-8">
-    <title>Document Detail - IRWA Search Engine</title>
-</head>
-<body>
-<div><a href="/" >Home</a></div>
-<div><a href="/stats" >Stats</a></div>
-<div><a href="/dashboard" >Dashboard</a></div>
-<h1>Document Detail Page</h1>
-<p>This is a placeholder for document details.</p>
-<p>Here you can display more information about the document.</p>
-<p>For example, you might show the full text of the document, metadata, or other relevant details.</p>
-<p>You can also include links to related documents or resources.</p>
-<p>Feel free to customize this page to fit the needs of your application.</p>
-</body>
-</html>
+{% extends "base.html" %}
+{% block page_title %}{{ page_title }}{% endblock %}
+{% block content %}
+    {% if doc %}
+        <h2>{{ doc.title }}</h2>
+        <p style="color:#666;">
+            {% if doc.brand %}{{ doc.brand }} · {% endif %}
+            {% if doc.average_rating is not none %}★ {{ doc.average_rating }} · {% endif %}
+            {% if doc.out_of_stock %}
+                <span style="color:#b00; font-weight:bold;">Out of stock</span>
+            {% else %}
+                In stock
+            {% endif %}
+        </p>
+
+        <h4>Attributes</h4>
+        <table class="table table-sm" style="max-width: 700px;">
+            <tbody>
+                {% for field, label in [
+                    ("pid", "PID"),
+                    ("brand", "Brand"),
+                    ("category", "Category"),
+                    ("sub_category", "Sub-category"),
+                    ("seller", "Seller"),
+                    ("selling_price", "Selling price"),
+                    ("actual_price", "Actual price"),
+                    ("discount", "Discount"),
+                    ("average_rating", "Average rating"),
+                    ("out_of_stock", "Out of stock")
+                ] %}
+                    {% set val = doc|attr(field) %}
+                    {% if val is not none %}
+                        <tr>
+                            <th style="width: 200px;">{{ label }}</th>
+                            <td>{{ val }}</td>
+                        </tr>
+                    {% endif %}
+                {% endfor %}
+            </tbody>
+        </table>
+
+        {% if doc.description %}
+            <h4>Description</h4>
+            <p>{{ doc.description }}</p>
+        {% endif %}
+
+        {% if doc.product_details %}
+            <h4>Product Details</h4>
+            <table class="table table-sm" style="max-width: 700px;">
+                <tbody>
+                    {% for k, v in doc.product_details.items() %}
+                        <tr>
+                            <th style="width: 200px;">{{ k }}</th>
+                            <td>{{ v }}</td>
+                        </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        {% endif %}
+
+        {% if doc.url %}
+            <h4>Original Listing</h4>
+            <p>
+                <a href="{{ doc.url }}" target="_blank" rel="noopener">
+                    {{ doc.url }}
+                </a>
+            </p>
+        {% endif %}
+
+        <p style="margin-top:1.5rem;">
+            <a href="/search">← Back to results</a>
+        </p>
+    {% else %}
+        <p>Document not found. <a href="/">Return home</a>.</p>
+    {% endif %}
+{% endblock %}
