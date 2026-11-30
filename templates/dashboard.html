@@ -1,31 +1,227 @@
 {% extends "base.html" %}
-{% block page_title %}{{ page_title }}{% endblock %}
+{% block page_title %}Dashboard{% endblock %}
 
 {% block header %}
-    <!-- Next tag loads Charts.js https://www.chartjs.org/docs/latest/ -->
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/3.6.2/chart.min.js"
-            integrity="sha512-tMabqarPtykgDtdtSqCL3uLVM0gS1ZkUAVhRFu1vSEFgvB73niFQWJuvviDyBGBH22Lcau4rHB5p2K2T0Xvr6Q=="
-            crossorigin="anonymous" referrerpolicy="no-referrer"></script>
+    <!-- Altair → Vega-Lite → Vega-Embed -->
+    <script src="https://cdn.jsdelivr.net/npm/vega@5"></script>
+    <script src="https://cdn.jsdelivr.net/npm/vega-lite@5"></script>
+    <script src="https://cdn.jsdelivr.net/npm/vega-embed@6"></script>
 {% endblock %}
 
 {% block content %}
+<h3>Analytics Dashboard</h3>
 
-    <!--
-    Examples of what to show in Dashboard:
+{# ============================================================ #}
+{# 1. KPIs                                                      #}
+{# ============================================================ #}
+<h4 class="mt-3">Key Performance Indicators</h4>
+<div class="row mb-4">
+    {% set kpis = [
+        ("Requests",        summary.total_requests),
+        ("Sessions",        summary.total_sessions),
+        ("Visitors",        summary.total_visitors),
+        ("Queries",         summary.total_queries),
+        ("Clicks",          summary.total_clicks),
+        ("Unique docs",     summary.unique_documents_clicked),
+        ("CTR",             "%.1f%%"|format(summary.ctr * 100)),
+        ("Avg click rank",  "%.1f"|format(summary.avg_click_rank)),
+        ("Avg dwell",       "%.1fs"|format(summary.avg_dwell_seconds)),
+    ] %}
+    {% for label, value in kpis %}
+        <div class="col-md-2 col-6 mb-2">
+            <div class="card text-center">
+                <div class="card-body p-2">
+                    <div style="font-size:1.4em; font-weight:bold;">{{ value }}</div>
+                    <div style="font-size:0.8em; color:#666;">{{ label }}</div>
+                </div>
+            </div>
+        </div>
+    {% endfor %}
+</div>
 
-    - Ranking of visited documents (from results page)
-    - Visitor's preferred browsers
-    - Visitor's city (from IP)
-    - preferred queries ranking
-    - preferred terms
-    - etc.
+{# ============================================================ #}
+{# 2. Charts (Altair → Vega-Embed)                              #}
+{# ============================================================ #}
+<h4>Charts</h4>
+{% if charts %}
+    <div class="row">
+        {% for chart in charts %}
+            <div class="col-md-6 mb-3">
+                <div id="{{ chart.id }}"></div>
+                <script>
+                    vegaEmbed("#{{ chart.id }}", JSON.parse({{ chart.spec|tojson }}), {actions: false});
+                </script>
+            </div>
+        {% endfor %}
+    </div>
+{% else %}
+    <p class="text-muted">No usage data yet — run a few searches.</p>
+{% endif %}
 
-    -->
+<hr>
 
-    <h3>Dashboard</h3>
-    <iframe src="/plot_number_of_views" width="600" height="400" style="border: none;"></iframe>
+{# ============================================================ #}
+{# 3. Dimension tables                                          #}
+{# ============================================================ #}
+<h4>Recent queries</h4>
+{% if tables.recent_queries %}
+<table class="table table-sm">
+    <thead><tr>
+        <th>Time</th><th>Query</th><th>Terms</th><th>Results</th><th>Clicked</th>
+    </tr></thead>
+    <tbody>
+    {% for q in tables.recent_queries %}
+        <tr>
+            <td>{{ q.timestamp.strftime("%Y-%m-%d %H:%M:%S") }}</td>
+            <td>{{ q.query_text }}</td>
+            <td>{{ q.num_terms }}</td>
+            <td>{{ q.num_results }}</td>
+            <td>{{ q.results_clicked }}</td>
+        </tr>
+    {% endfor %}
+    </tbody>
+</table>
+{% else %}<p class="text-muted">No queries yet.</p>{% endif %}
 
+<h4>Recent clicks</h4>
+{% if tables.recent_clicks %}
+<table class="table table-sm">
+    <thead><tr>
+        <th>Time</th><th>Document</th><th>Query</th><th>Rank</th><th>Dwell (s)</th>
+    </tr></thead>
+    <tbody>
+    {% for c in tables.recent_clicks %}
+        <tr>
+            <td>{{ c.timestamp.strftime("%Y-%m-%d %H:%M:%S") }}</td>
+            <td>{{ c.title }}</td>
+            <td>{{ c.query_text }}</td>
+            <td>{{ c.rank }}</td>
+            <td>{{ "%.1f"|format(c.dwell_time) if c.dwell_time is not none else "—" }}</td>
+        </tr>
+    {% endfor %}
+    </tbody>
+</table>
+{% else %}<p class="text-muted">No clicks yet.</p>{% endif %}
+
+<h4>Sessions</h4>
+{% if tables.sessions %}
+<table class="table table-sm">
+    <thead><tr>
+        <th>Session</th><th>Visitor</th><th>Start</th><th>Last activity</th>
+        <th>Queries</th><th>Clicks</th><th>Requests</th>
+    </tr></thead>
+    <tbody>
+    {% for s in tables.sessions %}
+        <tr>
+            <td><code>{{ s.session_id }}</code></td>
+            <td><code>{{ s.visitor_id[:28] }}…</code></td>
+            <td>{{ s.start_time.strftime("%Y-%m-%d %H:%M:%S") }}</td>
+            <td>{{ s.last_activity.strftime("%Y-%m-%d %H:%M:%S") }}</td>
+            <td>{{ s.query_count }}</td>
+            <td>{{ s.click_count }}</td>
+            <td>{{ s.request_count }}</td>
+        </tr>
+    {% endfor %}
+    </tbody>
+</table>
+{% else %}<p class="text-muted">No sessions yet.</p>{% endif %}
+
+<h4>Visitors</h4>
+{% if tables.visitors %}
+<table class="table table-sm">
+    <thead><tr>
+        <th>IP</th><th>Browser</th><th>OS</th><th>Device</th>
+        <th>First seen</th><th>Last seen</th>
+    </tr></thead>
+    <tbody>
+    {% for v in tables.visitors %}
+        <tr>
+            <td>{{ v.ip }}</td>
+            <td>{{ v.browser }}</td>
+            <td>{{ v.os }}</td>
+            <td>{{ v.device }}</td>
+            <td>{{ v.first_seen.strftime("%Y-%m-%d %H:%M:%S") }}</td>
+            <td>{{ v.last_seen.strftime("%Y-%m-%d %H:%M:%S") }}</td>
+        </tr>
+    {% endfor %}
+    </tbody>
+</table>
+{% else %}<p class="text-muted">No visitors yet.</p>{% endif %}
+
+{# ============================================================ #}
+{# 4. Fact aggregates                                           #}
+{# ============================================================ #}
+<div class="row">
+    <div class="col-md-6">
+        <h4>Requests by path</h4>
+        {% if tables.path_counts %}
+        <table class="table table-sm">
+            <thead><tr><th>Path</th><th>Count</th></tr></thead>
+            <tbody>
+            {% for path, cnt in tables.path_counts %}
+                <tr><td>{{ path }}</td><td>{{ cnt }}</td></tr>
+            {% endfor %}
+            </tbody>
+        </table>
+        {% else %}<p class="text-muted">No requests yet.</p>{% endif %}
+
+        <h4>Requests by status</h4>
+        {% if tables.status_counts %}
+        <table class="table table-sm">
+            <thead><tr><th>Status</th><th>Count</th></tr></thead>
+            <tbody>
+            {% for status, cnt in tables.status_counts %}
+                <tr><td>{{ status }}</td><td>{{ cnt }}</td></tr>
+            {% endfor %}
+            </tbody>
+        </table>
+        {% endif %}
+    </div>
+
+    <div class="col-md-6">
+        <h4>Requests by method</h4>
+        {% if tables.method_counts %}
+        <table class="table table-sm">
+            <thead><tr><th>Method</th><th>Count</th></tr></thead>
+            <tbody>
+            {% for method, cnt in tables.method_counts %}
+                <tr><td>{{ method }}</td><td>{{ cnt }}</td></tr>
+            {% endfor %}
+            </tbody>
+        </table>
+        {% endif %}
+
+        <h4>Query length distribution</h4>
+        {% if tables.terms_distribution %}
+        <table class="table table-sm">
+            <thead><tr><th># terms</th><th># queries</th></tr></thead>
+            <tbody>
+            {% for n, cnt in tables.terms_distribution %}
+                <tr><td>{{ n }}</td><td>{{ cnt }}</td></tr>
+            {% endfor %}
+            </tbody>
+        </table>
+        {% endif %}
+    </div>
+</div>
+
+{# ============================================================ #}
+{# 5. All clicked docs (from fact_clicks)                       #}
+{# ============================================================ #}
+<h4>All clicked documents</h4>
+{% if visited_docs %}
+<table class="table table-sm">
+    <thead><tr><th>Document ID</th><th>Description</th><th>Clicks</th></tr></thead>
+    <tbody>
+    {% for doc in visited_docs %}
+        <tr>
+            <td><code>{{ doc.doc_id }}</code></td>
+            <td>{{ doc.description[:90] }}{% if doc.description and doc.description|length > 90 %}…{% endif %}</td>
+            <td>{{ doc.counter }}</td>
+        </tr>
+    {% endfor %}
+    </tbody>
+</table>
+{% else %}<p class="text-muted">No clicks yet.</p>{% endif %}
 
 {% endblock %}
-
-

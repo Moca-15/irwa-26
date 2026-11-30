@@ -11,7 +11,7 @@ class RAGGenerator:
         You are an expert product advisor helping users choose the best option from retrieved e-commerce products.
 
         ## Instructions:
-        1. Identify the single best product that matches the user's request.
+        1. Identify the single best product that matches the user's request. You should also take into account all relevant parameters, such as priice, discount, rating, and whatever else you see fit.
         2. Present the recommendation clearly in this format:
         - Best Product: [Product PID] [Product Name]
         - Why: [Explain in plain language why this product is the best fit, referring to specific attributes like price, features, quality, or fit to user’s needs.]
@@ -42,35 +42,6 @@ class RAGGenerator:
 
     def __init__(self, model_name: str = None):
         self.model_name = model_name or os.getenv("GROQ_MODEL", "llama-3.1-8b-instant")
-
-    # AI : helpers
-    @staticmethod
-    def _format_product(r) -> str:
-        parts = [f"PID: {r.pid}", f"Title: {r.title}"]
-        if r.brand:
-            parts.append(f"Brand: {r.brand}")
-        if r.selling_price is not None:
-            price = f"Price: ₹{r.selling_price:.0f}"
-            if r.discount:
-                price += f" ({r.discount:.0f}% off)"
-            parts.append(price)
-        if r.average_rating is not None:
-            parts.append(f"Rating: {r.average_rating}★")
-        parts.append(f"In stock: {'no' if r.out_of_stock else 'yes'}")
-        if r.description:
-            parts.append(f"Description: {r.description[:180]}...")
-        return " | ".join(parts)
-
-    def _format_single(self, r) -> str:
-        price = f"₹{r.selling_price:.0f}" if r.selling_price is not None else "n/a"
-        disc = f" ({r.discount:.0f}% off)" if r.discount else ""
-        rating = f"★{r.average_rating}" if r.average_rating is not None else "no rating"
-        warn = " (currently out of stock)" if r.out_of_stock else ""
-        return (
-            f"- Best Product: {r.pid} {r.title} — {price}{disc}, {rating}{warn}\n"
-            f"- Why: This is the only product retrieved that matches your query."
-        )
-    # end AI
 
     # main entry pt
     def generate_response(self, user_query: str, retrieved_results: list, top_N: int = 20) -> dict: # match_type: str = "and"

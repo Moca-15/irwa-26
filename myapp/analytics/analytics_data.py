@@ -7,6 +7,7 @@ import uuid
 from collections import Counter, defaultdict
 from datetime import datetime
 
+# CTR click through rate
 
 # https://www.geeksforgeeks.org/dbms/star-schema-in-data-warehouse-modeling/
 # https://www.nickseal.com/articles/star-schemas-explained
@@ -33,7 +34,7 @@ class AnalyticsData:
 
     def __init__(self):
         # dimensions: store the descriptive content around each fact (who, what, when, where..)
-        self.sessions = {}   # container of events. contains also visitors
+        self.sessions = {}   # container of events.
         self.visitors = {}
 
         self.queries = {}    # run on every search (the others are run right before every request)
@@ -44,7 +45,7 @@ class AnalyticsData:
         self._clicks_by_id = {}
 
         # used by /stats, cant delelte
-        self.fact_clicks = defaultdict(int) # fact_clicks is a dictionary with the click counters: key = doc id | value = click counter
+        self.fact_clicks = Counter() # fact_clicks is a dictionary with the click counters: key = doc id | value = click counter
         # current request context (set by before_request hook)
         self.current_session_id = None
         self.current_visitor_id = None
@@ -177,7 +178,7 @@ class AnalyticsData:
         if click_id in self._clicks_by_id:
             self._clicks_by_id[click_id]["dwell_time"] = float(dwell_seconds)
 
-    # kpis
+    # kpis (key perfornamce indicator)
     def get_summary(self):
         impressions = sum(q["num_results"] for q in self.queries.values())
         clicked_with_dwell = [c["dwell_time"] for c in self.clicks if c["dwell_time"] is not None]
@@ -195,10 +196,57 @@ class AnalyticsData:
             "avg_dwell_seconds": avg_dwell,
         }
 
+    # AI
+    def get_tables(self, corpus, limit=20):
+        """Pre-formatted lists for the dashboard tables (dimensions + facts)."""
+        # Recent queries (dimension)
+        recent_queries = sorted(self.queries.values(),
+                                key=lambda q: q["timestamp"], reverse=True)[:limit]
+
+        # Recent clicks (fact) with resolved title and query text
+        recent_clicks = []
+        for c in sorted(self.clicks, key=lambda c: c["timestamp"], reverse=True)[:limit]:
+            doc = corpus.get(c["pid"])
+            q = self.queries.get(c["query_id"], {})
+            recent_clicks.append({
+                **c,
+                "title": doc.title if doc else c["pid"],
+                "query_text": q.get("query_text", "—"),
+            })
+
+        # Sessions (dimension)
+        sessions = sorted(self.sessions.values(),
+                        key=lambda s: s["start_time"], reverse=True)[:limit]
+
+        # Visitors (dimension)
+        visitors = sorted(self.visitors.values(),
+                        key=lambda v: v["last_seen"], reverse=True)[:limit]
+
+        # Aggregations on requests (fact)
+        path_counts = Counter(r["path"] for r in self.requests).most_common(20)
+        status_counts = Counter(r["status_code"] for r in self.requests).most_common()
+        method_counts = Counter(r["method"] for r in self.requests).most_common()
+
+        # Distribution of query length (assignment: "number of terms")
+        terms_distribution = sorted(
+            Counter(q["num_terms"] for q in self.queries.values()).items()
+        )
+
+        return {
+            "recent_queries": recent_queries,
+            "recent_clicks": recent_clicks,
+            "sessions": sessions,
+            "visitors": visitors,
+            "path_counts": path_counts,
+            "status_counts": status_counts,
+            "method_counts": method_counts,
+            "terms_distribution": terms_distribution,
+        }
+
     #altair charts
     # AI (idk how this works, i dont know how to do frikin plots & shit here, and i want it to look nice so)
     def _chart(self, chart_id, title, chart):
-        return {"id": chart_id, "title": title, "spec": chart.to_json()}
+        return {"id": chart_id, "title": title, "spec": chart.to_dict()}
     
     def get_charts(self, corpus):
         charts = []
@@ -301,10 +349,10 @@ class AnalyticsData:
         return charts
     # end AI
 
-    """ old stuff
-    def save_query_terms(self, terms: str) -> int:
-        print(self)
-        return random.randint(0, 100000)
+    # old stuff
+    # def save_query_terms(self, terms: str) -> int:
+    #     print(self)
+    #     return random.randint(0, 100000)
     
     def plot_number_of_views(self):
         # Prepare data
@@ -319,7 +367,7 @@ class AnalyticsData:
         )
         # Render the chart to HTML
         return chart.to_html()
-    """
+    
 
 
 class ClickedDoc:

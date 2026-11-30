@@ -263,13 +263,13 @@ def dashboard():
     visited_docs.sort(key=lambda doc: doc.counter, reverse=True)
 
     for doc in visited_docs: print(doc)
-    return render_template('dashboard.html', visited_docs=visited_docs, summary=analytics_data.get_summary(), charts=analytics_data.get_charts(corpus) )
+    return render_template('dashboard.html', page_title="Dashboard", visited_docs=visited_docs, summary=analytics_data.get_summary(), charts=analytics_data.get_charts(corpus), tables=analytics_data.get_tables(corpus) )
 
 
 # New route added for generating an examples of basic Altair plot (used for dashboard)
-@app.route('/plot_number_of_views', methods=['GET'])
-def plot_number_of_views():
-    return analytics_data.plot_number_of_views()
+# @app.route('/plot_number_of_views', methods=['GET'])
+# def plot_number_of_views():
+#     return analytics_data.plot_number_of_views()
 
 
 if __name__ == "__main__":
